@@ -38,6 +38,42 @@ MainWindow::MainWindow(QWidget *parent)
     }
     verlet_dev_layout->addWidget(m_verlet_devPlot);
 
+
+    //==============================================================
+    // Создаем QCustomPlot для verlet
+    m_pos1Plot = new QCustomPlot(this);
+    QWidget *pos1_placeholder = ui->widget;
+    QLayout *pos1_layout = pos1_placeholder->layout();
+    if (!pos1_layout) {
+        pos1_layout = new QVBoxLayout(pos1_placeholder);
+        pos1_placeholder->setLayout(pos1_layout);
+    }
+    QLayoutItem *pos1_child;
+    while ((pos1_child = pos1_layout->takeAt(0)) != nullptr) {
+        delete pos1_child->widget();
+        delete pos1_child;
+    }
+    pos1_layout->addWidget(m_pos1Plot);
+
+
+    // Создаем QCustomPlot для verlet_dev
+    m_pos2Plot = new QCustomPlot(this);
+    QWidget *pos2_placeholder = ui->widget_2;
+    QLayout *pos2_layout = pos2_placeholder->layout();
+    if (!pos2_layout) {
+        pos2_layout = new QVBoxLayout(pos2_placeholder);
+        pos2_placeholder->setLayout(pos2_layout);
+    }
+    QLayoutItem *pos2_child;
+    while ((pos2_child = pos2_layout->takeAt(0)) != nullptr) {
+        delete pos2_child->widget();
+        delete pos2_child;
+    }
+    pos2_layout->addWidget(m_pos2Plot);
+
+
+    //==============================================================
+
     // Создаем QCustomPlot для rkn4
     m_rkn4Plot = new QCustomPlot(this);
     QWidget *rkn4_placeholder = ui->rkn4_placeholder_widget;
@@ -72,11 +108,12 @@ MainWindow::MainWindow(QWidget *parent)
     ui->time_edit->setText("10.0");
     ui->steps_edit->setText("1000");
     ui->distance_edit->setText("1.0");
-    ui->grav_edit->setText("6.7e-11");
+    ui->grav_edit->setText("1.0");
+    ui->spinBox->setValue(300);
 
-    ui->initial_comboBox->addItem("Круговая орбита");
-    ui->initial_comboBox->addItem("Случайная орбита");
-    ui->initial_comboBox->addItem("Нулевая орбита");
+//    ui->initial_comboBox->addItem("Круговая орбита");
+//    ui->initial_comboBox->addItem("Случайная орбита");
+//    ui->initial_comboBox->addItem("Нулевая орбита");
     // Настраивваем график
     setupCustomPlot();
 }
@@ -100,6 +137,22 @@ void MainWindow::setupCustomPlot()
     m_verletPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignTop|Qt::AlignRight);
     m_verletPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
 
+
+    // ========== График полной энергии для Верле ==========
+    m_pos1Plot->setBackground(Qt::white);
+    m_pos1Plot->xAxis->setLabel("Время");
+    m_pos1Plot->yAxis->setLabel("Расстояние");
+    m_pos1Plot->addGraph();
+    m_pos1Plot->addGraph();
+    m_pos1Plot->graph(0)->setPen(QPen(Qt::blue, 2));
+    m_pos1Plot->graph(0)->setName("Верле - 1 точка");
+    m_pos1Plot->graph(1)->setPen(QPen(Qt::red, 2));
+    m_pos1Plot->graph(1)->setName("Верле - 2 точка");
+    m_pos1Plot->legend->setVisible(true);
+    m_pos1Plot->legend->setBrush(QBrush(QColor(255,255,255,200)));
+    m_pos1Plot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignTop|Qt::AlignRight);
+    m_pos1Plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
+
     // ========== График отклонения энергии для Верле ==========
     m_verlet_devPlot->setBackground(Qt::white);
     m_verlet_devPlot->xAxis->setLabel("Время");
@@ -111,6 +164,20 @@ void MainWindow::setupCustomPlot()
     m_verlet_devPlot->legend->setBrush(QBrush(QColor(255,255,255,200)));
     m_verlet_devPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignTop|Qt::AlignRight);
     m_verlet_devPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
+
+    m_pos2Plot->setBackground(Qt::white);
+    m_pos2Plot->xAxis->setLabel("Время");
+    m_pos2Plot->yAxis->setLabel("Расстояние");
+    m_pos2Plot->addGraph();
+    m_pos2Plot->addGraph();
+    m_pos2Plot->graph(0)->setPen(QPen(Qt::blue, 2));
+    m_pos2Plot->graph(0)->setName("РКН4 - 1 точка");
+    m_pos2Plot->graph(1)->setPen(QPen(Qt::red, 2));
+    m_pos2Plot->graph(1)->setName("РКН4 - 2 точка");
+    m_pos2Plot->legend->setVisible(true);
+    m_pos2Plot->legend->setBrush(QBrush(QColor(255,255,255,200)));
+    m_pos2Plot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignTop|Qt::AlignRight);
+    m_pos2Plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
 
     // ========== График полной энергии для РКН4 ==========
     m_rkn4Plot->setBackground(Qt::white);
@@ -160,6 +227,29 @@ void MainWindow::updatePlot()
         qDebug() << "График полной энергии Верле обновлен. Шагов:" << verletres->time.size();
     }
 
+    if (verletres) {
+        m_pos1Plot->graph(0)->data()->clear();
+        m_pos1Plot->graph(1)->data()->clear();
+        QVector<double> verlet_time = QVector<double>::fromStdVector(verletres->time);
+        QVector<Vector3> verlet_pos1 = QVector<Vector3>::fromStdVector(verletres->pos1);
+        QVector<Vector3> verlet_pos2 = QVector<Vector3>::fromStdVector(verletres->pos2);
+        QVector<double> verlet_dist1, verlet_dist2;
+        for(int i = 0; i < verlet_pos1.size(); i++) {
+            verlet_dist1.push_back(verlet_pos1[i].length());
+            verlet_dist2.push_back(verlet_pos2[i].length());
+        }
+        m_pos1Plot->graph(0)->setData(verlet_time, verlet_dist1);
+        m_pos1Plot->graph(1)->setData(verlet_time, verlet_dist2);
+
+        // Автомасштабирование
+        m_pos1Plot->rescaleAxes();
+        m_pos1Plot->xAxis->scaleRange(1.05);
+        m_pos1Plot->yAxis->scaleRange(1.05);
+        m_pos1Plot->replot();
+
+        qDebug() << "График расстояния Верле обновлен. Шагов:" << verletres->time.size();
+    }
+
     // ========== Обновляем график отклонения для Верле ==========
     if (verletres) {
         m_verlet_devPlot->graph(0)->data()->clear();
@@ -186,6 +276,30 @@ void MainWindow::updatePlot()
         qDebug() << "График отклонения Верле обновлен.";
     }
 
+    // ========== Обновляем график расстояния для РКН4 ==========
+    if (rkn4res) {
+        m_pos2Plot->graph(0)->data()->clear();
+        m_pos2Plot->graph(1)->data()->clear();
+        QVector<double> rkn4_time = QVector<double>::fromStdVector(rkn4res->time);
+        QVector<Vector3> rkn4_pos1 = QVector<Vector3>::fromStdVector(rkn4res->pos1);
+        QVector<Vector3> rkn4_pos2 = QVector<Vector3>::fromStdVector(rkn4res->pos2);
+        QVector<double> rkn4_dist1, rkn4_dist2;
+        for(int i = 0; i < rkn4_pos1.size(); i++) {
+            rkn4_dist1.push_back(rkn4_pos1[i].length());
+            rkn4_dist2.push_back(rkn4_pos2[i].length());
+        }
+        m_pos2Plot->graph(0)->setData(rkn4_time, rkn4_dist1);
+        m_pos2Plot->graph(1)->setData(rkn4_time, rkn4_dist2);
+
+        // Автомасштабирование
+        m_pos2Plot->rescaleAxes();
+        m_pos2Plot->xAxis->scaleRange(1.05);
+        m_pos2Plot->yAxis->scaleRange(1.05);
+        m_pos2Plot->replot();
+
+        qDebug() << "График расстояния РКН4 обновлен. Шагов:" << rkn4res->time.size();
+    }
+
     // ========== Обновляем график полной энергии для РКН4 ==========
     if (rkn4res) {
         m_rkn4Plot->graph(0)->data()->clear();
@@ -201,7 +315,6 @@ void MainWindow::updatePlot()
 
         qDebug() << "График полной энергии РКН4 обновлен. Шагов:" << rkn4res->time.size();
     }
-
     // ========== Обновляем график отклонения для РКН4 ==========
     if (rkn4res) {
         m_rkn4_devPlot->graph(0)->data()->clear();
@@ -320,18 +433,19 @@ void MainWindow::on_compute_button_clicked()
      * то погрешность тоже быстро накапливается
      */
 
-    if(ui->initial_comboBox->currentText() == "Круговая орбита") {
+//    if(ui->initial_comboBox->currentText() == "Круговая орбита") {
         verletSolver.initCircularOrbit(m_distance);
         rkn4Solver.initCircularOrbit(m_distance);
-    }
-    else if(ui->initial_comboBox->currentText() == "Случайная орбита") {
-        verletSolver.initRandomVelocities(300, m_distance);
-        rkn4Solver.initRandomVelocities(300, m_distance);
-    }
-    else if(ui->initial_comboBox->currentText() == "Нулевая орбита") {
-        verletSolver.initZeroVelocities(m_distance);
-        rkn4Solver.initZeroVelocities(m_distance);
-    }
+//    }
+//    else if(ui->initial_comboBox->currentText() == "Случайная орбита") {
+//        int temp = ui->spinBox->value();
+//        verletSolver.initRandomVelocities(temp, m_distance);
+//        rkn4Solver.initRandomVelocities(temp, m_distance);
+//    }
+//    else if(ui->initial_comboBox->currentText() == "Нулевая орбита") {
+//        verletSolver.initZeroVelocities(m_distance);
+//        rkn4Solver.initZeroVelocities(m_distance);
+//    }
 
     qDebug() << "Начальная энергия:" << verletSolver.computeTotalEnergy();
 
@@ -366,5 +480,43 @@ void MainWindow::on_compute_button_clicked()
 
 
     qDebug() << "=== Расчет завершен ===";
+//    qDebug() << " verlet positions for m1 ";
+//    qDebug() << " ";
+//    qDebug() << " ";
+//    qDebug() << " ";
+
+//    for(int i = 0; i < verletres->pos1.size(); i++) {
+//        qDebug() << verletres->pos1[i].x << verletres->pos1[i].y << verletres->pos1[i].z;
+//    }
+
+
+//    qDebug() << " verlet positions for m2 ";
+//    qDebug() << " ";
+//    qDebug() << " ";
+//    qDebug() << " ";
+
+//    for(int i = 0; i < verletres->pos2.size(); i++) {
+//        qDebug() << verletres->pos2[i].x << verletres->pos2[i].y << verletres->pos2[i].z;
+//    }
+
+
+//    qDebug() << " rkn4 positions for m1 ";
+//    qDebug() << " ";
+//    qDebug() << " ";
+//    qDebug() << " ";
+
+//    for(int i = 0; i < rkn4res->pos1.size(); i++) {
+//        qDebug() << rkn4res->pos1[i].x << rkn4res->pos1[i].y << rkn4res->pos1[i].z;
+//    }
+
+
+//    qDebug() << " rkn4 positions for m2 ";
+//    qDebug() << " ";
+//    qDebug() << " ";
+//    qDebug() << " ";
+
+//    for(int i = 0; i < rkn4res->pos2.size(); i++) {
+//        qDebug() << rkn4res->pos2[i].x << rkn4res->pos2[i].y << rkn4res->pos2[i].z;
+//    }
 }
 

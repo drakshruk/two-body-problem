@@ -75,7 +75,7 @@ struct Result {
 // ============================================================================
 class TwoBodySolver {
 public:
-    TwoBodySolver(double dt = 0.01, double G = 1.0)
+    TwoBodySolver(double dt = 0.01, double G = 6.7e-11)
         : m_dt(dt), m_G(G), m_p1(1.0), m_p2(1.0) {}
 
     // Инициализация круговой орбиты
@@ -84,8 +84,8 @@ public:
         double omega = std::sqrt(m_G / (4.0 * r * r * r));
         m_p1.position = Vector3(-r, 0, 0);
         m_p2.position = Vector3( r, 0, 0);
-        m_p1.velocity = Vector3(0, -omega * r, 0);
-        m_p2.velocity = Vector3(0,  omega * r, 0);
+        m_p1.velocity = Vector3(0, -0.25, 0);
+        m_p2.velocity = Vector3(0,  0.25, 0);
 
         // Проверка начальной энергии
         qDebug() << "Начальная энергия (круговая орбита):" << computeTotalEnergy();
@@ -282,7 +282,7 @@ public:
     int m_numSteps = 1000;
     double m_dt = m_time / m_numSteps;
     double m_distance = 1.0;
-    double m_grav = 6.7e-11;
+    double m_grav = 1.0;
 
     // Результаты
     Result *verletres;
@@ -293,6 +293,8 @@ public:
     QCustomPlot *m_rkn4_devPlot;
     QCustomPlot *m_verletPlot;
     QCustomPlot *m_verlet_devPlot;
+    QCustomPlot *m_pos1Plot;
+    QCustomPlot *m_pos2Plot;
 
     // Методы для построения графиков
     void setupCustomPlot();
